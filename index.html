@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calc Volumen Hígado / Bazo (US + TC)</title>
+<style>
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 24px; max-width: 980px; }
+h1 { margin-bottom: 6px; }
+.muted { color: #555; margin-top: 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.card { border: 1px solid #ddd; border-radius: 14px; padding: 16px; }
+label { display:block; font-size: 14px; margin-top: 10px; }
+input, select, textarea { width: 100%; padding: 10px; font-size: 15px; border: 1px solid #ccc; border-radius: 10px; }
+button { margin-top: 12px; padding: 10px 14px; font-size: 15px; border-radius: 10px; border: 1px solid #111; background: #111; color: #fff; cursor: pointer; }
+button.secondary { background: #fff; color: #111; }
+.row { display:flex; gap: 10px; }
+.row > div { flex: 1; }
+.result { margin-top: 12px; font-size: 16px; padding: 10px; background: #f6f6f6; border-radius: 10px; border: 1px solid #e6e6e6;}
+.small { font-size: 13px; color: #444; }
+@media (max-width: 900px){ .grid{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<h1>Calculadora gratuita – Volumen Hepático / Esplénico (US + TC)</h1>
+<p class="muted">MVP v1: US (elipsoide) + TC (planimetría por áreas). Resultados en mL.</p>
+
+<div class="grid">
+<div class="card">
+<h2>Ultrasonido (aprox. elipsoide)</h2>
+
+<label>Órgano</label>
+<select id="usOrgan">
+<option value="higado">Hígado</option>
+<option value="bazo">Bazo</option>
+</select>
+
+<div class="row">
+<div>
+<label>Longitud (L) – cm</label>
+<input id="usL" type="number" step="0.1" min="0" placeholder="Ej: 15.2" />
+</div>
+<div>
+<label>AP (anteroposterior) – cm</label>
+<input id="usAP" type="number" step="0.1" min="0" placeholder="Ej: 6.8" />
+</div>
+</div>
+
+<label>Transversal (T) – cm</label>
+<input id="usT" type="number" step="0.1" min="0" placeholder="Ej: 10.1" />
+
+<label>Constante</label>
+<select id="usK">
+<option value="0.523">0.523 (π/6, elipsoide clásico)</option>
+<option value="0.52">0.52 (aprox.)</option>
+</select>
+
+<button onclick="calcUS()">Calcular US</button>
+<button class="secondary" onclick="resetUS()">Limpiar</button>
+
+<div id="usOut" class="result" aria-live="polite">Resultado: —</div>
+<p class="small">Fórmula: V = k × L × AP × T. 1 cm³ ≈ 1 mL.</p>
+</div>
+
+<div class="card">
+<h2>Tomografía (planimetría por áreas)</h2>
+
+<label>Órgano</label>
+<select id="ctOrgan">
+<option value="higado">Hígado</option>
+<option value="bazo">Bazo</option>
+</select>
+
+<div class="row">
+<div>
+<label>Espesor (slice thickness) – mm</label>
+<input id="ctThickMm" type="number" step="0.1" min="0" placeholder="Ej: 5" />
+</div>
+<div>
+<label>Gap (si aplica) – mm</label>
+<input id="ctGapMm" type="number" step="0.1" min="0" value="0" />
+</div>
+</div>
+
+<label>Áreas por corte (cm²), separadas por coma o por línea</label>
+<textarea id="ctAreas" rows="6" placeholder="Ej:
+45.2
+46.0
+44.8
+..."></textarea>
+
+<button onclick="calcCT()">Calcular TC</button>
+<button class="secondary" onclick="resetCT()">Limpiar</button>
+
+<div id="ctOut" class="result" aria-live="polite">Resultado: —</div>
+<p class="small">Fórmula: V = Σ(Área) × (espesor + gap). mm → cm (÷10). Resultado en mL.</p>
+</div>
+</div>
+
+<div class="card" style="margin-top:18px;">
+<h2>Export rápido (para informes)</h2>
+<button onclick="copySummary()">Copiar resumen</button>
+<div id="sumOut" class="result">Resumen: —</div>
+<p class="small">Esto te copia un texto listo para pegar en el informe.</p>
+</div>
+
+<script>
+let lastSummary = "";
+
+function num(id){
+const v = document.getElementById(id).value;
+const n = Number(v);
+return Number.isFinite(n) ? n : NaN;
+}
+
+function calcUS(){
+const organ = document.getElementById("usOrgan").value;
+const L = num("usL"), AP = num("usAP"), T = num("usT");
+const k = Number(document.getElementById("usK").value);
+
+if (![L, AP, T].every(x => Number.isFinite(x) && x > 0)){
+document.getElementById("usOut").textContent = "Resultado: ingresa L, AP y T (>0).";
+return;
+}
+
+const Vml = k * L * AP * T; // cm3 ~ mL
+const organLabel = organ === "higado" ? "Hígado" : "Bazo";
+const out = `Resultado: ${organLabel} ≈ ${Vml.toFixed(1)} mL`;
+document.getElementById("usOut").textContent = out;
+
+lastSummary = `${organLabel} (US elipsoide): L ${L} cm, AP ${AP} cm, T ${T} cm, k ${k} → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+}
+
+function calcCT(){
+const organ = document.getElementById("ctOrgan").value;
+const thickMm = num("ctThickMm");
+const gapMm = num("ctGapMm");
+const raw = document.getElementById("ctAreas").value.trim();
+
+if (!Number.isFinite(thickMm) || thickMm <= 0){
+document.getElementById("ctOut").textContent = "Resultado: ingresa espesor en mm (>0).";
+return;
+}
+if (!Number.isFinite(gapMm) || gapMm < 0){
+document.getElementById("ctOut").textContent = "Resultado: gap inválido (usa 0 si no aplica).";
+return;
+}
+if (!raw){
+document.getElementById("ctOut").textContent = "Resultado: pega las áreas (cm²) por corte.";
+return;
+}
+
+// parse areas separated by commas or whitespace/newlines
+const parts = raw.split(/[\s,;]+/).filter(Boolean);
+const areas = parts.map(x => Number(x)).filter(x => Number.isFinite(x) && x > 0);
+
+if (areas.length === 0){
+document.getElementById("ctOut").textContent = "Resultado: no se detectaron áreas válidas (>0).";
+return;
+}
+
+const stepCm = (thickMm + gapMm) / 10.0; // mm -> cm
+const sumArea = areas.reduce((a,b)=>a+b,0);
+const Vml = sumArea * stepCm; // cm2 * cm = cm3 ~ mL
+
+const organLabel = organ === "higado" ? "Hígado" : "Bazo";
+const out = `Resultado: ${organLabel} ≈ ${Vml.toFixed(1)} mL (n=${areas.length} cortes)`;
+document.getElementById("ctOut").textContent = out;
+
+lastSummary = `${organLabel} (TC planimetría): espesor ${thickMm} mm, gap ${gapMm} mm → paso ${(thickMm+gapMm).toFixed(1)} mm, áreas n=${areas.length}, Σáreas=${sumArea.toFixed(1)} cm² → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+}
+
+function resetUS(){
+["usL","usAP","usT"].forEach(id => document.getElementById(id).value = "");
+document.getElementById("usOut").textContent = "Resultado: —";
+}
+
+function resetCT(){
+["ctThickMm","ctGapMm"].forEach(id => document.getElementById(id).value = "");
+document.getElementById("ctAreas").value = "";
+document.getElementById("ctOut").textContent = "Resultado: —";
+}
+
+async function copySummary(){
+const text = lastSummary || "Aún no has calculado nada.";
+document.getElementById("sumOut").textContent = "Resumen: " + text;
+try{
+await navigator.clipboard.writeText(text);
+}catch(e){
+// Clipboard puede fallar en algunos iOS; igual mostramos el texto.
+}
+}
+</script>
+</body>
+</html>
