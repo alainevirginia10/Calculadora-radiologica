@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Calc Volumen Hígado / Bazo (US + TC)</title>
+
+<!-- Nombre genérico (sin tu nombre) -->
+<title>Calculadora radiológica – Volumen hepático y esplénico (US/TC + SLV)</title>
+
 <style>
 body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; margin: 24px; max-width: 980px; }
 h1 { margin-bottom: 6px; }
@@ -18,178 +21,528 @@ button.secondary { background: #fff; color: #111; }
 .row > div { flex: 1; }
 .result { margin-top: 12px; font-size: 16px; padding: 10px; background: #f6f6f6; border-radius: 10px; border: 1px solid #e6e6e6;}
 .small { font-size: 13px; color: #444; }
+.badge { display:inline-block; padding: 2px 8px; border: 1px solid #ddd; border-radius: 999px; font-size: 12px; color: #333; background: #fafafa; margin-left: 6px;}
+hr { border: none; border-top: 1px solid #eee; margin: 14px 0; }
 @media (max-width: 900px){ .grid{ grid-template-columns:1fr; } }
 </style>
 </head>
+
 <body>
-<h1>Calculadora gratuita – Volumen Hepático / Esplénico (US + TC)</h1>
-<p class="muted">MVP v1: US (elipsoide) + TC (planimetría por áreas). Resultados en mL.</p>
+<h1>Calculadora radiológica – Volumen hepático / esplénico (US + TC)</h1>
+<p class="muted">
+  v1.2: US hígado (sin 0.52) + US bazo (elipsoide) + TC (planimetría) + TC hígado (VI) + SLV (volumen hepático esperado por BSA).
+  Resultados en mL.
+</p>
 
 <div class="grid">
-<div class="card">
-<h2>Ultrasonido (aprox. elipsoide)</h2>
 
-<label>Órgano</label>
-<select id="usOrgan">
-<option value="higado">Hígado</option>
-<option value="bazo">Bazo</option>
-</select>
+  <!-- =========================
+       ULTRASONIDO
+  ========================== -->
+  <div class="card">
+    <h2>Ultrasonido</h2>
 
-<div class="row">
-<div>
-<label>Longitud (L) – cm</label>
-<input id="usL" type="number" step="0.1" min="0" placeholder="Ej: 15.2" />
-</div>
-<div>
-<label>AP (anteroposterior) – cm</label>
-<input id="usAP" type="number" step="0.1" min="0" placeholder="Ej: 6.8" />
-</div>
-</div>
+    <label>Órgano</label>
+    <select id="usOrgan" onchange="renderUSForm()">
+      <option value="higado">Hígado</option>
+      <option value="bazo">Bazo</option>
+    </select>
 
-<label>Transversal (T) – cm</label>
-<input id="usT" type="number" step="0.1" min="0" placeholder="Ej: 10.1" />
+    <div id="usForm"></div>
 
-<label>Constante</label>
-<select id="usK">
-<option value="0.523">0.523 (π/6, elipsoide clásico)</option>
-<option value="0.52">0.52 (aprox.)</option>
-</select>
+    <div class="row">
+      <div><button onclick="calcUS()">Calcular US</button></div>
+      <div><button class="secondary" onclick="resetUS()">Limpiar</button></div>
+    </div>
 
-<button onclick="calcUS()">Calcular US</button>
-<button class="secondary" onclick="resetUS()">Limpiar</button>
+    <div id="usOut" class="result" aria-live="polite">Resultado: —</div>
+    <div id="usFormula" class="small"></div>
+    <div id="usNote" class="small" style="margin-top:8px; opacity:0.9;"></div>
+  </div>
 
-<div id="usOut" class="result" aria-live="polite">Resultado: —</div>
-<p class="small">Fórmula: V = k × L × AP × T. 1 cm³ ≈ 1 mL.</p>
-</div>
+  <!-- =========================
+       TOMOGRAFÍA
+  ========================== -->
+  <div class="card">
+    <h2>Tomografía</h2>
 
-<div class="card">
-<h2>Tomografía (planimetría por áreas)</h2>
+    <label>Órgano</label>
+    <select id="ctOrgan" onchange="renderCTForm()">
+      <option value="higado">Hígado</option>
+      <option value="bazo">Bazo</option>
+    </select>
 
-<label>Órgano</label>
-<select id="ctOrgan">
-<option value="higado">Hígado</option>
-<option value="bazo">Bazo</option>
-</select>
+    <label>Método</label>
+    <select id="ctMethod" onchange="renderCTForm()">
+      <option value="planimetria">Planimetría por áreas (Σ áreas × paso)</option>
+      <option value="vi">Índice por diámetros (VI) – solo hígado</option>
+    </select>
 
-<div class="row">
-<div>
-<label>Espesor (slice thickness) – mm</label>
-<input id="ctThickMm" type="number" step="0.1" min="0" placeholder="Ej: 5" />
-</div>
-<div>
-<label>Gap (si aplica) – mm</label>
-<input id="ctGapMm" type="number" step="0.1" min="0" value="0" />
-</div>
-</div>
+    <div id="ctForm"></div>
 
-<label>Áreas por corte (cm²), separadas por coma o por línea</label>
-<textarea id="ctAreas" rows="6" placeholder="Ej:
-45.2
-46.0
-44.8
-..."></textarea>
+    <div class="row">
+      <div><button onclick="calcCT()">Calcular TC</button></div>
+      <div><button class="secondary" onclick="resetCT()">Limpiar</button></div>
+    </div>
 
-<button onclick="calcCT()">Calcular TC</button>
-<button class="secondary" onclick="resetCT()">Limpiar</button>
+    <div id="ctOut" class="result" aria-live="polite">Resultado: —</div>
+    <div id="ctFormula" class="small"></div>
+  </div>
 
-<div id="ctOut" class="result" aria-live="polite">Resultado: —</div>
-<p class="small">Fórmula: V = Σ(Área) × (espesor + gap). mm → cm (÷10). Resultado en mL.</p>
-</div>
 </div>
 
+<!-- =========================
+     SLV / VOLUMEN ESPERADO
+========================== -->
 <div class="card" style="margin-top:18px;">
-<h2>Export rápido (para informes)</h2>
-<button onclick="copySummary()">Copiar resumen</button>
-<div id="sumOut" class="result">Resumen: —</div>
-<p class="small">Esto te copia un texto listo para pegar en el informe.</p>
+  <h2>Volumen hepático esperado (SLV/TLV) <span class="badge">BSA</span></h2>
+  <p class="small" style="max-width: 900px;">
+    Calcula un “volumen hepático esperado” basado en antropometría. Útil para comparar contra volumetría/estimación por imagen.
+  </p>
+
+  <div class="row">
+    <div>
+      <label>Altura – cm</label>
+      <input id="slvHeight" type="number" step="0.1" min="0" placeholder="Ej: 165" />
+    </div>
+    <div>
+      <label>Peso – kg</label>
+      <input id="slvWeight" type="number" step="0.1" min="0" placeholder="Ej: 68" />
+    </div>
+  </div>
+
+  <label>Fórmula</label>
+  <select id="slvFormula">
+    <option value="urata">Urata: LV = 706.2 × BSA + 2.4</option>
+    <option value="vauthey_bsa">Vauthey (BSA): TLV = 1267.28 × BSA − 794.41</option>
+    <option value="vauthey_wt">Vauthey (peso): TLV = 191.80 + 18.51 × peso(kg)</option>
+  </select>
+
+  <div class="row">
+    <div>
+      <button onclick="calcSLV()">Calcular SLV</button>
+    </div>
+    <div>
+      <button class="secondary" onclick="resetSLV()">Limpiar</button>
+    </div>
+  </div>
+
+  <div id="slvOut" class="result" aria-live="polite">Resultado: —</div>
+  <div id="slvDetails" class="small"></div>
+
+  <hr />
+
+  <h3 style="margin: 0 0 6px 0;">Comparación (opcional)</h3>
+  <p class="small" style="margin-top: 0;">
+    Si ya calculaste un volumen hepático en esta página, puedes compararlo con el SLV esperado.
+  </p>
+
+  <label>Volumen hepático medido/estimado – mL (auto si ya calculaste hígado)</label>
+  <input id="slvMeasured" type="number" step="0.1" min="0" placeholder="Ej: 1400" />
+
+  <button onclick="compareSLV()">Comparar</button>
+  <div id="slvCompareOut" class="result" aria-live="polite">Comparación: —</div>
+
+  <p class="small" style="opacity:0.85;">
+    BSA por Mosteller: BSA = √(altura(cm) × peso(kg) / 3600).
+  </p>
+</div>
+
+<!-- =========================
+     EXPORT
+========================== -->
+<div class="card" style="margin-top:18px;">
+  <h2>Export rápido (para informes)</h2>
+  <button onclick="copySummary()">Copiar resumen</button>
+  <div id="sumOut" class="result">Resumen: —</div>
+  <p class="small">Esto copia un texto listo para pegar en el informe.</p>
+</div>
+
+<!-- =========================
+     BIBLIOGRAFÍA
+========================== -->
+<div class="card" style="margin-top:18px;">
+  <h2>Bibliografía</h2>
+  <ol class="small" style="line-height:1.45;">
+    <li>Mosteller RD. Simplified calculation of body-surface area. <i>N Engl J Med</i>. 1987;317:1098.</li>
+    <li>Urata K, et al. Calculation of child and adult standard liver volume for liver transplantation. <i>Hepatology</i>. 1995.</li>
+    <li>Vauthey JN, et al. Body surface area and body weight predict total liver volume in Western adults. <i>Liver Transpl</i>. 2002.</li>
+    <li>Kokudo T, et al. A new formula for calculating standard liver volume for living donor liver transplantation without using body weight. <i>J Hepatol</i>. 2015;63(4):848–854.</li>
+  </ol>
+  <p class="small" style="opacity:0.85;">
+    Nota: en ultrasonido la variabilidad puede ser mayor que la volumetría por segmentación (TC/MR). En TC, la planimetría es el método más cercano a volumetría real dentro de una calculadora manual.
+  </p>
 </div>
 
 <script>
 let lastSummary = "";
+let lastLiverMl = null;        // guarda último volumen de HÍGADO calculado en la página (mL)
+let lastLiverMethod = "";      // etiqueta del método
 
+/* Utils */
 function num(id){
-const v = document.getElementById(id).value;
-const n = Number(v);
-return Number.isFinite(n) ? n : NaN;
+  const el = document.getElementById(id);
+  if (!el) return NaN;
+  const v = el.value;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : NaN;
+}
+function setText(id, txt){
+  const el = document.getElementById(id);
+  if (el) el.textContent = txt;
+}
+function organLabel(v){
+  return v === "higado" ? "Hígado" : "Bazo";
+}
+function round1(x){ return Math.round(x * 10) / 10; }
+
+/* =========================
+   Render forms
+========================= */
+function renderUSForm(){
+  const organ = document.getElementById("usOrgan").value;
+  const wrap = document.getElementById("usForm");
+
+  if (organ === "higado"){
+    wrap.innerHTML = `
+      <div style="margin-top:8px;">
+        <span class="badge">Sin 0.52</span>
+        <span class="badge">Alternativo</span>
+      </div>
+
+      <label>Diámetro transverso L – cm</label>
+      <input id="usLiverL" type="number" step="0.1" min="0" placeholder="Ej: 16.0" />
+
+      <div class="row">
+        <div>
+          <label>Circunferencia a – cm</label>
+          <input id="usLiverA" type="number" step="0.1" min="0" placeholder="Ej: 42.0" />
+        </div>
+        <div>
+          <label>Circunferencia b – cm</label>
+          <input id="usLiverB" type="number" step="0.1" min="0" placeholder="Ej: 38.5" />
+        </div>
+      </div>
+      <p class="small" style="margin-top:10px;">
+        Estimación basada en circunferencias (útil como aproximación).
+      </p>
+    `;
+    setText("usFormula", "Fórmula: V = [(a + b) / 3] × L. 1 cm³ ≈ 1 mL.");
+    setText("usNote", "Nota: en ultrasonido, la variabilidad de medición puede ser alta; úsese como estimación aproximada.");
+  } else {
+    wrap.innerHTML = `
+      <div style="margin-top:8px;">
+        <span class="badge">Elipsoide</span>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>Longitud (L) – cm</label>
+          <input id="usL" type="number" step="0.1" min="0" placeholder="Ej: 12.0" />
+        </div>
+        <div>
+          <label>AP (anteroposterior) – cm</label>
+          <input id="usAP" type="number" step="0.1" min="0" placeholder="Ej: 4.5" />
+        </div>
+      </div>
+
+      <label>Transversal (T) – cm</label>
+      <input id="usT" type="number" step="0.1" min="0" placeholder="Ej: 7.0" />
+
+      <label>Constante</label>
+      <select id="usK">
+        <option value="0.523">0.523 (π/6, elipsoide clásico)</option>
+        <option value="0.52">0.52 (aprox.)</option>
+      </select>
+    `;
+    setText("usFormula", "Fórmula: V = k × L × AP × T. 1 cm³ ≈ 1 mL.");
+    setText("usNote", "");
+  }
+
+  setText("usOut", "Resultado: —");
 }
 
+function renderCTForm(){
+  const organ = document.getElementById("ctOrgan").value;
+  const method = document.getElementById("ctMethod").value;
+  const wrap = document.getElementById("ctForm");
+
+  // VI solo para hígado
+  if (method === "vi" && organ !== "higado"){
+    document.getElementById("ctMethod").value = "planimetria";
+  }
+  const method2 = document.getElementById("ctMethod").value;
+
+  if (method2 === "planimetria"){
+    wrap.innerHTML = `
+      <div class="row">
+        <div>
+          <label>Espesor (slice thickness) – mm</label>
+          <input id="ctThickMm" type="number" step="0.1" min="0" placeholder="Ej: 5" />
+        </div>
+        <div>
+          <label>Gap (si aplica) – mm</label>
+          <input id="ctGapMm" type="number" step="0.1" min="0" value="0" />
+        </div>
+      </div>
+
+      <label>Áreas por corte (cm²), separadas por coma o por línea</label>
+      <textarea id="ctAreas" rows="6" placeholder="Ej:
+45.2
+46.0
+44.8
+..."></textarea>
+    `;
+    setText("ctFormula", "Fórmula: V = Σ(Área) × (espesor + gap). mm → cm (÷10). Resultado en mL.");
+  } else {
+    wrap.innerHTML = `
+      <div style="margin-top:8px;">
+        <span class="badge">Hígado</span>
+        <span class="badge">Rápido</span>
+      </div>
+
+      <label>ML (mediolateral máximo) – cm</label>
+      <input id="ctML" type="number" step="0.1" min="0" placeholder="Ej: 18.0" />
+
+      <label>DV (dorsoventral máximo) – cm</label>
+      <input id="ctDV" type="number" step="0.1" min="0" placeholder="Ej: 13.0" />
+
+      <label>CC (cráneo-caudal máximo) – cm</label>
+      <input id="ctCC" type="number" step="0.1" min="0" placeholder="Ej: 20.0" />
+    `;
+    setText("ctFormula", "Fórmula: VI_CT = (ML × DV × CC) / 3.6. (cm³ ≈ mL)");
+  }
+
+  setText("ctOut", "Resultado: —");
+}
+
+/* =========================
+   Calculations
+========================= */
 function calcUS(){
-const organ = document.getElementById("usOrgan").value;
-const L = num("usL"), AP = num("usAP"), T = num("usT");
-const k = Number(document.getElementById("usK").value);
+  const organ = document.getElementById("usOrgan").value;
 
-if (![L, AP, T].every(x => Number.isFinite(x) && x > 0)){
-document.getElementById("usOut").textContent = "Resultado: ingresa L, AP y T (>0).";
-return;
-}
+  if (organ === "higado"){
+    const L = num("usLiverL");
+    const a = num("usLiverA");
+    const b = num("usLiverB");
 
-const Vml = k * L * AP * T; // cm3 ~ mL
-const organLabel = organ === "higado" ? "Hígado" : "Bazo";
-const out = `Resultado: ${organLabel} ≈ ${Vml.toFixed(1)} mL`;
-document.getElementById("usOut").textContent = out;
+    if (![L, a, b].every(x => Number.isFinite(x) && x > 0)){
+      setText("usOut", "Resultado: ingresa L, a y b (>0).");
+      return;
+    }
 
-lastSummary = `${organLabel} (US elipsoide): L ${L} cm, AP ${AP} cm, T ${T} cm, k ${k} → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+    const Vml = ((a + b) / 3) * L;
+    setText("usOut", `Resultado: Hígado ≈ ${Vml.toFixed(1)} mL`);
+
+    lastSummary = `Hígado (US – método alternativo sin 0.52): L ${L} cm, a ${a} cm, b ${b} cm → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+    lastLiverMl = Vml; lastLiverMethod = "US (alternativo sin 0.52)";
+    syncMeasuredToSLV();
+    return;
+  }
+
+  // Bazo: elipsoide
+  const L = num("usL"), AP = num("usAP"), T = num("usT");
+  const k = Number(document.getElementById("usK").value);
+
+  if (![L, AP, T].every(x => Number.isFinite(x) && x > 0)){
+    setText("usOut", "Resultado: ingresa L, AP y T (>0).");
+    return;
+  }
+
+  const Vml = k * L * AP * T;
+  setText("usOut", `Resultado: Bazo ≈ ${Vml.toFixed(1)} mL`);
+
+  lastSummary = `Bazo (US elipsoide): L ${L} cm, AP ${AP} cm, T ${T} cm, k ${k} → Volumen ≈ ${Vml.toFixed(1)} mL.`;
 }
 
 function calcCT(){
-const organ = document.getElementById("ctOrgan").value;
-const thickMm = num("ctThickMm");
-const gapMm = num("ctGapMm");
-const raw = document.getElementById("ctAreas").value.trim();
+  const organ = document.getElementById("ctOrgan").value;
+  const method = document.getElementById("ctMethod").value;
 
-if (!Number.isFinite(thickMm) || thickMm <= 0){
-document.getElementById("ctOut").textContent = "Resultado: ingresa espesor en mm (>0).";
-return;
+  if (method === "vi"){
+    const ml = num("ctML");
+    const dv = num("ctDV");
+    const cc = num("ctCC");
+
+    if (![ml, dv, cc].every(x => Number.isFinite(x) && x > 0)){
+      setText("ctOut", "Resultado: ingresa ML, DV y CC (>0).");
+      return;
+    }
+
+    const Vml = (ml * dv * cc) / 3.6;
+    setText("ctOut", `Resultado: Hígado ≈ ${Vml.toFixed(1)} mL (VI TC)`);
+
+    lastSummary = `Hígado (TC – VI por diámetros): ML ${ml} cm, DV ${dv} cm, CC ${cc} cm → (ML×DV×CC)/3.6 → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+    lastLiverMl = Vml; lastLiverMethod = "TC (VI por diámetros)";
+    syncMeasuredToSLV();
+    return;
+  }
+
+  // Planimetría
+  const thickMm = num("ctThickMm");
+  const gapMm = num("ctGapMm");
+  const raw = (document.getElementById("ctAreas")?.value || "").trim();
+
+  if (!Number.isFinite(thickMm) || thickMm <= 0){
+    setText("ctOut", "Resultado: ingresa espesor en mm (>0).");
+    return;
+  }
+  if (!Number.isFinite(gapMm) || gapMm < 0){
+    setText("ctOut", "Resultado: gap inválido (usa 0 si no aplica).");
+    return;
+  }
+  if (!raw){
+    setText("ctOut", "Resultado: pega las áreas (cm²) por corte.");
+    return;
+  }
+
+  const parts = raw.split(/[\s,;]+/).filter(Boolean);
+  const areas = parts.map(x => Number(x)).filter(x => Number.isFinite(x) && x > 0);
+
+  if (areas.length === 0){
+    setText("ctOut", "Resultado: no se detectaron áreas válidas (>0).");
+    return;
+  }
+
+  const stepCm = (thickMm + gapMm) / 10.0;
+  const sumArea = areas.reduce((a,b)=>a+b,0);
+  const Vml = sumArea * stepCm;
+
+  setText("ctOut", `Resultado: ${organLabel(organ)} ≈ ${Vml.toFixed(1)} mL (n=${areas.length} cortes)`);
+
+  lastSummary = `${organLabel(organ)} (TC planimetría): espesor ${thickMm} mm, gap ${gapMm} mm → paso ${(thickMm+gapMm).toFixed(1)} mm, áreas n=${areas.length}, Σáreas=${sumArea.toFixed(1)} cm² → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+
+  if (organ === "higado"){
+    lastLiverMl = Vml; lastLiverMethod = "TC (planimetría)";
+    syncMeasuredToSLV();
+  }
 }
-if (!Number.isFinite(gapMm) || gapMm < 0){
-document.getElementById("ctOut").textContent = "Resultado: gap inválido (usa 0 si no aplica).";
-return;
-}
-if (!raw){
-document.getElementById("ctOut").textContent = "Resultado: pega las áreas (cm²) por corte.";
-return;
-}
 
-// parse areas separated by commas or whitespace/newlines
-const parts = raw.split(/[\s,;]+/).filter(Boolean);
-const areas = parts.map(x => Number(x)).filter(x => Number.isFinite(x) && x > 0);
-
-if (areas.length === 0){
-document.getElementById("ctOut").textContent = "Resultado: no se detectaron áreas válidas (>0).";
-return;
+/* =========================
+   SLV / BSA / Comparison
+========================= */
+function bsaMosteller(heightCm, weightKg){
+  // BSA (m^2) = sqrt( height(cm) * weight(kg) / 3600 )
+  return Math.sqrt((heightCm * weightKg) / 3600.0);
 }
 
-const stepCm = (thickMm + gapMm) / 10.0; // mm -> cm
-const sumArea = areas.reduce((a,b)=>a+b,0);
-const Vml = sumArea * stepCm; // cm2 * cm = cm3 ~ mL
+function calcSLV(){
+  const h = num("slvHeight");
+  const w = num("slvWeight");
+  const f = document.getElementById("slvFormula").value;
 
-const organLabel = organ === "higado" ? "Hígado" : "Bazo";
-const out = `Resultado: ${organLabel} ≈ ${Vml.toFixed(1)} mL (n=${areas.length} cortes)`;
-document.getElementById("ctOut").textContent = out;
+  if (![h,w].every(x => Number.isFinite(x) && x > 0)){
+    setText("slvOut", "Resultado: ingresa altura y peso (>0).");
+    setText("slvDetails", "");
+    return;
+  }
 
-lastSummary = `${organLabel} (TC planimetría): espesor ${thickMm} mm, gap ${gapMm} mm → paso ${(thickMm+gapMm).toFixed(1)} mm, áreas n=${areas.length}, Σáreas=${sumArea.toFixed(1)} cm² → Volumen ≈ ${Vml.toFixed(1)} mL.`;
+  const bsa = bsaMosteller(h,w);
+  let slv = NaN;
+  let formulaTxt = "";
+
+  if (f === "urata"){
+    slv = 706.2 * bsa + 2.4;
+    formulaTxt = "Urata: LV = 706.2 × BSA + 2.4";
+  } else if (f === "vauthey_bsa"){
+    slv = 1267.28 * bsa - 794.41;
+    formulaTxt = "Vauthey (BSA): TLV = 1267.28 × BSA − 794.41";
+  } else {
+    slv = 191.80 + 18.51 * w;
+    formulaTxt = "Vauthey (peso): TLV = 191.80 + 18.51 × peso";
+  }
+
+  if (!Number.isFinite(slv) || slv <= 0){
+    setText("slvOut", "Resultado: no se pudo calcular (revisa datos).");
+    setText("slvDetails", "");
+    return;
+  }
+
+  setText("slvOut", `Resultado: SLV/TLV esperado ≈ ${round1(slv)} mL`);
+  setText("slvDetails", `BSA (Mosteller) = ${bsa.toFixed(3)} m² · ${formulaTxt}`);
+
+  // si hay volumen de hígado previo, preparar comparación
+  syncMeasuredToSLV();
 }
 
+function syncMeasuredToSLV(){
+  const measuredEl = document.getElementById("slvMeasured");
+  if (!measuredEl) return;
+  if (Number.isFinite(lastLiverMl) && lastLiverMl > 0){
+    // solo autollenar si el campo está vacío
+    if (!measuredEl.value){
+      measuredEl.value = round1(lastLiverMl);
+    }
+  }
+}
+
+function compareSLV(){
+  // requiere SLV calculado
+  const slvText = document.getElementById("slvOut").textContent || "";
+  const match = slvText.match(/≈\s*([\d.]+)\s*mL/i);
+  const slv = match ? Number(match[1]) : NaN;
+
+  const measured = num("slvMeasured");
+  if (!Number.isFinite(slv) || slv <= 0){
+    setText("slvCompareOut", "Comparación: primero calcula SLV.");
+    return;
+  }
+  if (!Number.isFinite(measured) || measured <= 0){
+    setText("slvCompareOut", "Comparación: ingresa volumen medido/estimado (>0).");
+    return;
+  }
+
+  const ratio = measured / slv;
+  const pct = ratio * 100;
+  const delta = ((measured - slv) / slv) * 100;
+
+  const methodInfo = lastLiverMethod ? ` (último hígado por ${lastLiverMethod})` : "";
+  setText(
+    "slvCompareOut",
+    `Comparación: Medido ${round1(measured)} mL vs Esperado ${round1(slv)} mL → ${pct.toFixed(1)}% del esperado (Δ ${delta.toFixed(1)}%).${methodInfo}`
+  );
+}
+
+/* =========================
+   Reset + Export
+========================= */
 function resetUS(){
-["usL","usAP","usT"].forEach(id => document.getElementById(id).value = "");
-document.getElementById("usOut").textContent = "Resultado: —";
+  renderUSForm();
+  lastSummary = "";
 }
 
 function resetCT(){
-["ctThickMm","ctGapMm"].forEach(id => document.getElementById(id).value = "");
-document.getElementById("ctAreas").value = "";
-document.getElementById("ctOut").textContent = "Resultado: —";
+  renderCTForm();
+  lastSummary = "";
+}
+
+function resetSLV(){
+  ["slvHeight","slvWeight","slvMeasured"].forEach(id => { const el = document.getElementById(id); if (el) el.value=""; });
+  document.getElementById("slvFormula").value = "urata";
+  setText("slvOut", "Resultado: —");
+  setText("slvDetails", "");
+  setText("slvCompareOut", "Comparación: —");
 }
 
 async function copySummary(){
-const text = lastSummary || "Aún no has calculado nada.";
-document.getElementById("sumOut").textContent = "Resumen: " + text;
-try{
-await navigator.clipboard.writeText(text);
-}catch(e){
-// Clipboard puede fallar en algunos iOS; igual mostramos el texto.
+  const extra = (Number.isFinite(lastLiverMl) && lastLiverMl > 0)
+    ? ` Último hígado calculado: ${round1(lastLiverMl)} mL (${lastLiverMethod}).`
+    : "";
+
+  const text = (lastSummary || "Aún no has calculado nada.") + extra;
+
+  setText("sumOut", "Resumen: " + text);
+  try{
+    await navigator.clipboard.writeText(text);
+  }catch(e){
+    // Clipboard puede fallar en algunos iOS; igual mostramos el texto.
+  }
 }
-}
+
+/* Init */
+renderUSForm();
+renderCTForm();
 </script>
 </body>
 </html>
